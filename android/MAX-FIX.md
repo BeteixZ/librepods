@@ -14,7 +14,7 @@ This fork starts from [tobomobo’s AirPods Max RC6](https://github.com/tobomobo
 Use JDK 21, Android SDK 37, NDK 30.0.14904198 and CMake 3.22.1. Run from the Android directory.
 
 ```sh
-./gradlew testFossDebugUnitTest assembleFossRelease -PblueMax2=true -Pandroid.injected.build.abi=arm64-v8a
+./gradlew testFossDebugUnitTest assembleFossRelease -PblueMax2=true
 ```
 
 Omit `-PblueMax2=true` to start in Automatic mode. A saved manual choice always takes priority. Use the same private signing key for updates. The APK is unsigned unless you configure release signing or sign the artifact afterward.
