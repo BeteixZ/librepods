@@ -51,13 +51,23 @@ class MaxRegressionTest {
 
     @Test
     fun blueOverridesMissingUnknownOrConflictingReports() {
-        for (detected in listOf(null, "Unknown (0x14)", "Midnight")) {
+        for (detected in listOf(null, "Unknown (0xff)", "Midnight")) {
             val color = MaxAppearance.BLUE.resolve(detected)
             assertEquals("Blue", color)
             assertEquals(R.drawable.airpods_max_skyblue, airPodsMaxArtworkRes(color, 0))
         }
         assertEquals("Midnight", MaxAppearance.AUTO.resolve("Midnight"))
-        assertNull(MaxAppearance.AUTO.resolve("Unknown (0x14)"))
+        assertNull(MaxAppearance.AUTO.resolve("Unknown (0xff)"))
+    }
+
+    @Test
+    fun blueA3454ResolvesAutomaticallyWithoutChangingOtherModels() {
+        val color = MaxAppearance.AUTO.resolve(BLEManager.colorName(0x2D20, 0x14))
+        assertEquals("Blue", color)
+        assertEquals(R.drawable.airpods_max_skyblue, airPodsMaxArtworkRes(color, 0))
+        assertEquals("Unknown (0x14)", BLEManager.colorName(0x1F20, 0x14))
+        assertEquals("Unknown (0x14)", BLEManager.colorName(0x0A20, 0x14))
+        assertNull(MaxAppearance.AUTO.resolve(BLEManager.colorName(0x2D20, 0xFF)))
     }
 
     @Test

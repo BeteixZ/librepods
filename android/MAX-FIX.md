@@ -6,7 +6,7 @@ This fork starts from [tobomobo’s AirPods Max RC6](https://github.com/tobomobo
 
 - The three Max models have no charging-case lid. Both BLE parsers skip lid events for these devices, including after address rotation or a scan interruption.
 - The connected island can appear once per Max Bluetooth session. Wearing the headset again or reconnecting the control channel does not reset this limit. A matching Classic Bluetooth disconnect does. Device transfer notices retain their original behavior.
-- On the Max 2 settings page, choose **Headphone color** below the device name. Automatic keeps the last recognized color for the device. Blue and Midnight take precedence over BLE reports and use the existing Sky Blue and Space Gray images. The radio code for Blue is unconfirmed. This changes the app artwork only.
+- On the Max 2 settings page, choose **Headphone color** below the device name. Automatic keeps the last recognized color for the device. Blue and Midnight take precedence over BLE reports and use the existing Sky Blue and Space Gray images. Automatic recognizes Blue (BLE 0x14, observed on A3454) and Midnight (0x12) for Max 2. This changes the app artwork only.
 - The battery widget uses a separate, untinted headset image. The phone and earbud icons retain their own tint.
 
 ## Build

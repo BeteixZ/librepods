@@ -520,10 +520,11 @@ class BLEManager(private val context: Context) {
         internal fun colorName(modelId: Int, colorCode: Int): String {
             val name = when (modelId) {
                 0x0A20 -> airPodsMaxColorNames[colorCode]
-                0x1F20, 0x2D20 -> if (colorCode == 0x12) {
-                    "Midnight"
-                } else {
-                    null
+                0x1F20 -> if (colorCode == 0x12) "Midnight" else null
+                0x2D20 -> when (colorCode) {
+                    0x12 -> "Midnight"
+                    0x14 -> "Blue" // Observed on a blue A3454.
+                    else -> null
                 }
                 else -> colorNames[colorCode]
             }

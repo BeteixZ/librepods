@@ -1,6 +1,6 @@
 import java.util.Properties
 
-val appVersionName = "1.0.0-rc6-maxfix.1"
+val appVersionName = "1.0.0-rc6-maxfix.2"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -51,7 +51,7 @@ android {
         buildConfigField("boolean", "DEFAULT_BLUE_MAX2",
             providers.gradleProperty("blueMax2").map { it.toBoolean() }.getOrElse(false).toString())
         targetSdk = 37
-        versionCode = 68
+        versionCode = 69
         versionName = appVersionName
     }
     buildTypes {
