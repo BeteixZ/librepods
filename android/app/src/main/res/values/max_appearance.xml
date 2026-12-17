@@ -1,0 +1,7 @@
+<resources>
+    <string name="maxfix_app_name" translatable="false">LibrePods Max</string>
+    <string name="max_color_title">Headphone color</string>
+    <string name="max_color_auto">Automatic</string>
+    <string name="max_color_blue">Blue</string>
+    <string name="max_color_midnight">Midnight</string>
+</resources>

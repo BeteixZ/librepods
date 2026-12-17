@@ -141,7 +141,7 @@ fun OnboardingScreen(
                                             textAlign = TextAlign.Center,
                                         )
                                         Text(
-                                            text = stringResource(R.string.app_name),
+                                            text = stringResource(R.string.maxfix_app_name),
                                             style = MaterialTheme.typography.displayLargeEmphasized,
                                             color = MaterialTheme.colorScheme.tertiary,
                                             textAlign = TextAlign.Center,

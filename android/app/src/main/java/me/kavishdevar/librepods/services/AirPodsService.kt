@@ -90,7 +90,9 @@ import me.kavishdevar.librepods.bluetooth.ATTManagerv2
 import me.kavishdevar.librepods.bluetooth.BLEManager
 import me.kavishdevar.librepods.bluetooth.BluetoothConnectionManager
 import me.kavishdevar.librepods.bluetooth.createBluetoothSocket
+import me.kavishdevar.librepods.data.AirPodsBase
 import me.kavishdevar.librepods.data.AirPodsInstance
+import me.kavishdevar.librepods.data.MaxAppearance
 import me.kavishdevar.librepods.data.AirPodsModels
 import me.kavishdevar.librepods.data.AirPodsNotifications
 import me.kavishdevar.librepods.data.Battery
@@ -270,21 +272,32 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         return true
     }
 
+    internal fun maxColor(model: AirPodsBase): String? {
+        val key = MaxAppearance.key(sharedPreferences, MaxAppearance.DETECTED, model)
+        val detected = sharedPreferences.getString(key, null)
+        return MaxAppearance.choice(sharedPreferences, model).resolve(detected)
+    }
+
     private fun maxArtworkRes(): Int? = airpodsInstance?.model?.takeIf { it.caseRes == null }?.let {
-        val color = bleManager.getMostRecentStatus("AirPods Max")?.color
-            ?.takeUnless { it.startsWith("Unknown") }
-            ?: sharedPreferences.getString("airpods_max_color", null)
-        airPodsMaxArtworkRes(color, it.budCaseRes)
+        airPodsMaxArtworkRes(maxColor(it), it.budCaseRes)
     }
 
     private fun updateMaxArtwork(device: BLEManager.AirPodsStatus) {
-        if (!device.model.startsWith("AirPods Max")) return
-        if (!device.color.startsWith("Unknown")) {
-            sharedPreferences.edit { putString("airpods_max_color", device.color) }
+        val model = airpodsInstance?.model ?: return
+        if (model.caseRes != null || !device.model.startsWith(model.name)) return
+        if (device.color.startsWith("Unknown")) return
+        val key = MaxAppearance.key(sharedPreferences, MaxAppearance.DETECTED, model)
+        if (sharedPreferences.getString(key, null) != device.color) {
+            sharedPreferences.edit { putString(key, device.color) }
         }
-        maxArtworkRes()?.let { artwork ->
-            islandWindow?.takeIf { it.isVisible }?.updateArtwork(artwork)
-        }
+    }
+
+    private fun refreshMaxArtwork() {
+        val artwork = maxArtworkRes() ?: return
+        islandWindow?.takeIf { it.isVisible }?.updateArtwork(artwork)
+        updateBatteryWidget()
+        device?.let { setMetadatas(it) }
+        sendBroadcast(Intent(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED).setPackage(packageName))
     }
 
     private val bleStatusListener = object : BLEManager.AirPodsStatusListener {
@@ -324,6 +337,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         override fun onLidStateChanged(
             lidOpen: Boolean,
         ) {
+            // A nearby case must not present the active headset as an opened case.
+            if (BluetoothConnectionManager.aacpSocket?.isConnected == true &&
+                airpodsInstance?.model?.let { it.caseRes == null } == true
+            ) return
             if (lidOpen) {
                 Log.d(TAG, "Lid opened")
                 showPopup(
@@ -715,7 +732,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         val showIslandReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == "me.kavishdevar.librepods.cross_device_island") {
+                if (intent?.action == "${BuildConfig.APPLICATION_ID}.cross_device_island") {
                     showIsland(
                         this@AirPodsService,
                         batteryNotification.getBattery()
@@ -735,7 +752,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
 
         val showIslandIntentFilter = IntentFilter().apply {
-            addAction("me.kavishdevar.librepods.cross_device_island")
+            addAction("${BuildConfig.APPLICATION_ID}.cross_device_island")
             addAction(AirPodsNotifications.DISCONNECT_RECEIVERS)
         }
 
@@ -1062,6 +1079,13 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 config.airpodsUpdaterIdentifier = deviceInformation.updaterIdentifier
 
                 restoreAirPodsInstance()
+                if (airpodsInstance?.model?.let { it.caseRes == null } == true) {
+                    mainExecutor.execute {
+                        bleManager.getMostRecentStatus("AirPods Max")?.let { updateMaxArtwork(it) }
+                        refreshMaxArtwork()
+                    }
+                    return
+                }
                 if (airpodsInstance != null && device != null) setMetadatas(device!!)
                 sendBroadcast(
                     Intent(AirPodsNotifications.AIRPODS_INFORMATION_UPDATED).setPackage(
@@ -1477,6 +1501,10 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
     override fun onSharedPreferenceChanged(preferences: SharedPreferences?, key: String?) {
         if (preferences == null || key == null) return
+        if (key.startsWith(MaxAppearance.CHOICE) || key.startsWith(MaxAppearance.DETECTED)) {
+            refreshMaxArtwork()
+            return
+        }
 
         when (key) {
             "name" -> config.deviceName = preferences.getString(key, "AirPods") ?: "AirPods"
@@ -1686,6 +1714,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         popupShown = true
     }
 
+    private val maxConnectionNotice = MaxConnectionNotice()
     var islandOpen = false
     var islandWindow: IslandWindow? = null
 
@@ -1707,6 +1736,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
         CoroutineScope(Dispatchers.Main).launch {
             if (islandOpen) return@launch
+            if (type == IslandType.CONNECTED) {
+                val address = device?.address ?: macAddress
+                val isMax = airpodsInstance?.model?.let { it.caseRes == null } == true
+                if (!maxConnectionNotice.tryShow(address, isMax)) return@launch
+            }
             islandWindow = IslandWindow(service.applicationContext)
             islandWindow!!.show(
                 sharedPreferences.getString("name", "AirPods Pro").toString(),
@@ -1926,6 +1960,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         val appWidgetManager = AppWidgetManager.getInstance(this)
         val componentName = ComponentName(this, BatteryWidget::class.java)
         val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
+        if (widgetIds.isEmpty()) return
 
         val remoteViews = RemoteViews(packageName, R.layout.battery_widget).also { it ->
             val openActivityIntent = PendingIntent.getActivity(
@@ -1949,11 +1984,11 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
 
             it.setViewVisibility(R.id.right_battery_widget_container, headsetVisibility)
             it.setViewVisibility(R.id.case_battery_widget_container, headsetVisibility)
-            it.setImageViewResource(
-                R.id.left_battery_widget_icon,
-                if (headsetBattery == null) R.drawable.airpods_pro_left_notification
-                else airpodsInstance?.model?.budsRes ?: R.drawable.airpods_max
-            )
+            it.setViewVisibility(R.id.left_battery_widget_icon, headsetVisibility)
+            it.setViewVisibility(R.id.max_battery_widget_icon, if (headsetBattery != null) View.VISIBLE else View.GONE)
+            if (headsetBattery != null) {
+                it.setImageViewResource(R.id.max_battery_widget_icon, maxArtworkRes() ?: R.drawable.airpods_max)
+            }
 
             it.setTextViewText(R.id.left_battery_widget, leftBattery?.let {
                 "${it.level}%"
@@ -2228,7 +2263,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
     private fun resToUri(resId: Int): Uri? {
         return try {
             Uri.Builder().scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
-                .authority("me.kavishdevar.librepods")
+                .authority(packageName)
                 .appendPath(applicationContext.resources.getResourceTypeName(resId))
                 .appendPath(applicationContext.resources.getResourceEntryName(resId)).build()
         } catch (_: Resources.NotFoundException) {
@@ -2407,7 +2442,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                     device.METADATA_MANUFACTURER_NAME,
                     instance.model.manufacturer.toByteArray()
                 ) && SystemApisUtils.setMetadata(
-                    device, device.METADATA_COMPANION_APP, "me.kavishdevar.librepods".toByteArray()
+                    device, device.METADATA_COMPANION_APP, packageName.toByteArray()
                 )
                 Log.d(TAG, "Metadata set: $metadataSet")
             } else {
@@ -2419,8 +2454,7 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
         }
     }
 
-    @Suppress("ClassName")
-    private object bluetoothReceiver : BroadcastReceiver() {
+    private val bluetoothReceiver = object : BroadcastReceiver() {
         @SuppressLint("MissingPermission")
         override fun onReceive(context: Context?, intent: Intent) {
             val bluetoothDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -2438,7 +2472,14 @@ class AirPodsService : Service(), SharedPreferences.OnSharedPreferenceChangeList
                 Log.d(TAG, "Received bluetooth connection broadcast: action=$action")
                 val uuid = ParcelUuid.fromString("74ec2172-0bad-4d01-8f77-997b2be0722a")
 
-                if (BluetoothDevice.ACTION_ACL_CONNECTED == action) {
+                if (BluetoothDevice.ACTION_ACL_DISCONNECTED == action) {
+                    // Dropping a BLE link is not a new Classic Bluetooth session.
+                    if (intent.getIntExtra(BluetoothDevice.EXTRA_TRANSPORT, BluetoothDevice.TRANSPORT_AUTO)
+                        != BluetoothDevice.TRANSPORT_LE
+                    ) {
+                        maxConnectionNotice.disconnected(bluetoothDevice.address)
+                    }
+                } else if (BluetoothDevice.ACTION_ACL_CONNECTED == action) {
                     if (bluetoothDevice.uuids?.contains(uuid) == true) {
                         val intent = Intent(AirPodsNotifications.AIRPODS_CONNECTION_DETECTED)
                         intent.putExtra("name", name)

@@ -21,6 +21,7 @@ package me.kavishdevar.librepods.data
 import android.os.Parcelable
 import android.util.Log
 import kotlinx.parcelize.Parcelize
+import me.kavishdevar.librepods.BuildConfig
 
 // TODO: Remove everything but Battery-related stuff
 
@@ -75,18 +76,18 @@ enum class NoiseControlMode {
 
 class AirPodsNotifications {
     companion object {
-        const val AIRPODS_CONNECTED = "me.kavishdevar.librepods.AIRPODS_CONNECTED"
-        const val AIRPODS_L2CAP_CONNECTED = "me.kavishdevar.librepods.AIRPODS_CONNECTED"
-        const val AIRPODS_DATA = "me.kavishdevar.librepods.AIRPODS_DATA"
-        const val EAR_DETECTION_DATA = "me.kavishdevar.librepods.EAR_DETECTION_DATA"
-        const val ANC_DATA = "me.kavishdevar.librepods.ANC_DATA"
-        const val BATTERY_DATA = "me.kavishdevar.librepods.BATTERY_DATA"
-        const val CA_DATA = "me.kavishdevar.librepods.CA_DATA"
-        const val AIRPODS_DISCONNECTED = "me.kavishdevar.librepods.AIRPODS_DISCONNECTED"
-        const val AIRPODS_CONNECTION_DETECTED = "me.kavishdevar.librepods.AIRPODS_CONNECTION_DETECTED"
-        const val DISCONNECT_RECEIVERS = "me.kavishdevar.librepods.DISCONNECT_RECEIVERS"
-        const val EQ_DATA = "me.kavishdevar.librepods.HEADPHONE_ACCOMMODATION"
-        const val AIRPODS_INFORMATION_UPDATED = "me.kavishdevar.librepods.AIRPODS_INFORMATION_UPDATED"
+        const val AIRPODS_CONNECTED = "${BuildConfig.APPLICATION_ID}.AIRPODS_CONNECTED"
+        const val AIRPODS_L2CAP_CONNECTED = "${BuildConfig.APPLICATION_ID}.AIRPODS_CONNECTED"
+        const val AIRPODS_DATA = "${BuildConfig.APPLICATION_ID}.AIRPODS_DATA"
+        const val EAR_DETECTION_DATA = "${BuildConfig.APPLICATION_ID}.EAR_DETECTION_DATA"
+        const val ANC_DATA = "${BuildConfig.APPLICATION_ID}.ANC_DATA"
+        const val BATTERY_DATA = "${BuildConfig.APPLICATION_ID}.BATTERY_DATA"
+        const val CA_DATA = "${BuildConfig.APPLICATION_ID}.CA_DATA"
+        const val AIRPODS_DISCONNECTED = "${BuildConfig.APPLICATION_ID}.AIRPODS_DISCONNECTED"
+        const val AIRPODS_CONNECTION_DETECTED = "${BuildConfig.APPLICATION_ID}.AIRPODS_CONNECTION_DETECTED"
+        const val DISCONNECT_RECEIVERS = "${BuildConfig.APPLICATION_ID}.DISCONNECT_RECEIVERS"
+        const val EQ_DATA = "${BuildConfig.APPLICATION_ID}.HEADPHONE_ACCOMMODATION"
+        const val AIRPODS_INFORMATION_UPDATED = "${BuildConfig.APPLICATION_ID}.AIRPODS_INFORMATION_UPDATED"
     }
 
     class EarDetection {

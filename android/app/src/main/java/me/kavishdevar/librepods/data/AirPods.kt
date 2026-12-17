@@ -50,7 +50,7 @@ enum class Capability {
 internal fun airPodsMaxArtworkRes(name: String?, fallback: Int): Int = when (name) {
     "Silver" -> R.drawable.airpods_max
     "Midnight", "Space Gray" -> R.drawable.airpods_max_spacegray
-    "Sky Blue" -> R.drawable.airpods_max_skyblue
+    "Blue", "Sky Blue" -> R.drawable.airpods_max_skyblue
     "Pink" -> R.drawable.airpods_max_pink
     "Green" -> R.drawable.airpods_max_green
     else -> fallback

@@ -621,7 +621,7 @@ class AirPodsViewModel(
 
     private fun loadDeviceColor(instance: AirPodsInstance?): String {
         if (instance == null || instance.model.caseRes != null) return ""
-        return service.bleManager.getMostRecentStatus("AirPods Max")?.color.orEmpty()
+        return service.maxColor(instance.model).orEmpty()
     }
 
     fun reconnectFromSavedMac() {

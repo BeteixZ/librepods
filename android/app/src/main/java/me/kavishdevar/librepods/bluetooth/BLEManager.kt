@@ -56,7 +56,7 @@ class BLEManager(private val context: Context) {
         val isLeftCharging: Boolean = false,
         val isRightCharging: Boolean = false,
         val isCaseCharging: Boolean = false,
-        val lidOpen: Boolean = false,
+        val lidOpen: Boolean? = null,
         val color: String = "Unknown",
         val connectionState: String = "Unknown"
     )
@@ -86,11 +86,10 @@ class BLEManager(private val context: Context) {
     private val verifiedAddresses = mutableSetOf<String>()
     private val sharedPreferences: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private var currentGlobalLidState: Boolean? = null
-    private var lastBroadcastTime: Long = 0
+    private var lastCaseBroadcastTime: Long = 0
     private val processedAddresses = mutableSetOf<String>()
 
     private val lastValidCaseBatteryMap = mutableMapOf<String, Int>()
-    private val singleBatteryModelIds = setOf(0x0A20, 0x1F20, 0x2D20)
     private val modelNames = mapOf(
         0x0E20 to "AirPods Pro",
         0x1420 to "AirPods Pro 2",
@@ -271,7 +270,6 @@ class BLEManager(private val context: Context) {
             }
 
             processedAddresses.add(address)
-            lastBroadcastTime = System.currentTimeMillis()
 
             val encryptionKey = getEncryptionKeyFromPreferences()
             val decryptedData = if (encryptionKey != null) decryptLastBytes(manufacturerData, encryptionKey) else null
@@ -283,30 +281,15 @@ class BLEManager(private val context: Context) {
 
             val previousStatus = deviceStatusMap[address]
             deviceStatusMap[address] = parsedStatus
+            if (parsedStatus.lidOpen != null) lastCaseBroadcastTime = parsedStatus.lastSeen
 
             airPodsStatusListener?.let { listener ->
                 if (previousStatus == null) {
                     listener.onBroadcastFromNewAddress(parsedStatus)
                     Log.d(TAG, "New AirPods device detected: $address, model=${parsedStatus.model}, color=${parsedStatus.color}")
-
-                    if (currentGlobalLidState == null || currentGlobalLidState != parsedStatus.lidOpen) {
-                        currentGlobalLidState = parsedStatus.lidOpen
-                        listener.onLidStateChanged(parsedStatus.lidOpen)
-                        Log.d(TAG, "Lid state ${if (parsedStatus.lidOpen) "opened" else "closed"} (detected from new device)")
-                    }
                 } else {
                     if (hasMeaningfulStatusChange(previousStatus, parsedStatus)) {
                         listener.onDeviceStatusChanged(parsedStatus, previousStatus)
-                    }
-
-                    if (parsedStatus.lidOpen != previousStatus.lidOpen) {
-                        val previousGlobalState = currentGlobalLidState
-                        currentGlobalLidState = parsedStatus.lidOpen
-
-                        if (previousGlobalState != parsedStatus.lidOpen) {
-                            listener.onLidStateChanged(parsedStatus.lidOpen)
-                            Log.d(TAG, "Lid state changed from $previousGlobalState to ${parsedStatus.lidOpen}")
-                        }
                     }
 
                     if (parsedStatus.isLeftInEar != previousStatus.isLeftInEar ||
@@ -325,6 +308,11 @@ class BLEManager(private val context: Context) {
                         listener.onBatteryChanged(parsedStatus)
                         Log.d(TAG, "Battery changed - Left: ${parsedStatus.leftBattery}, Right: ${parsedStatus.rightBattery}, Case: ${parsedStatus.caseBattery}")
                     }
+                }
+                val lidOpen = parsedStatus.lidOpen
+                if (lidOpen != null && lidOpen != previousStatus?.lidOpen && lidOpen != currentGlobalLidState) {
+                    currentGlobalLidState = lidOpen
+                    listener.onLidStateChanged(lidOpen)
                 }
             }
         } catch (t: Throwable) {
@@ -377,7 +365,7 @@ class BLEManager(private val context: Context) {
             rawCaseBattery
         }
 
-        val lidOpen = ((lid shr 3) and 0x01) == 0
+        val lidOpen = caseLidOpen(modelId, lid)
 
         return AirPodsStatus(
             address = address,
@@ -417,7 +405,7 @@ class BLEManager(private val context: Context) {
 
     private fun checkLidStateTimeout() {
         val currentTime = System.currentTimeMillis()
-        if (currentTime - lastBroadcastTime > LID_CLOSE_TIMEOUT_MS && currentGlobalLidState == true) {
+        if (currentTime - lastCaseBroadcastTime > LID_CLOSE_TIMEOUT_MS && currentGlobalLidState == true) {
             Log.d(TAG, "No broadcasts for ${LID_CLOSE_TIMEOUT_MS}ms, forcing lid state to closed")
             currentGlobalLidState = false
             airPodsStatusListener?.onLidStateChanged(false)
@@ -472,7 +460,7 @@ class BLEManager(private val context: Context) {
         val isRightCharging = if (isFlipped) (flags and 0x01) != 0 else (flags and 0x02) != 0
         val isCaseCharging = (flags and 0x04) != 0
 
-        val lidOpen = ((lid shr 3) and 0x01) == 0
+        val lidOpen = caseLidOpen(modelId, lid)
 
         fun decodeBattery(n: Int): Int? = when (n) {
             in 0x0..0x9 -> n * 10
@@ -508,6 +496,13 @@ class BLEManager(private val context: Context) {
     }
 
     companion object {
+        private val singleBatteryModelIds = setOf(0x0A20, 0x1F20, 0x2D20)
+
+        // Byte 8 on Max is not a charging-case lid. Neither open nor closed
+        // should be synthesized when a new private address is observed.
+        internal fun caseLidOpen(modelId: Int, lid: Int): Boolean? =
+            if (modelId in singleBatteryModelIds) null else (lid and 0x08) == 0
+
         private val colorNames = mapOf(
             0x00 to "White", 0x01 to "Black", 0x02 to "Red", 0x03 to "Blue",
             0x04 to "Pink", 0x05 to "Gray", 0x06 to "Silver", 0x07 to "Gold",

@@ -52,6 +52,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
@@ -91,6 +93,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.graphics.shapes.Morph
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -102,7 +105,9 @@ import me.kavishdevar.librepods.BuildConfig
 import me.kavishdevar.librepods.R
 import me.kavishdevar.librepods.bluetooth.AACPManager
 import me.kavishdevar.librepods.bluetooth.ATTHandles
+import me.kavishdevar.librepods.data.AirPodsMax2
 import me.kavishdevar.librepods.data.AirPodsPro3
+import me.kavishdevar.librepods.data.MaxAppearance
 import me.kavishdevar.librepods.data.Capability
 import me.kavishdevar.librepods.presentation.MaterialIcons
 import me.kavishdevar.librepods.presentation.components.AboutCard
@@ -328,6 +333,37 @@ fun AirPodsSettingsScreen(
                     description = deviceName.text,
                     onClick = navigateToRename,
                 )
+            }
+
+            val max2 = state.instance?.model as? AirPodsMax2
+            if (max2 != null) {
+                item(key = "max_color") {
+                    Spacer(Modifier.height(12.dp))
+                    val key = MaxAppearance.key(sharedPreferences, MaxAppearance.CHOICE, max2)
+                    var selected by remember(key) {
+                        mutableStateOf(MaxAppearance.choice(sharedPreferences, max2))
+                    }
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        StyledListItem(
+                            name = stringResource(R.string.max_color_title),
+                            description = stringResource(selected.label),
+                            onClick = { expanded = true }
+                        )
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            MaxAppearance.entries.forEach { choice ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(choice.label)) },
+                                    onClick = {
+                                        selected = choice
+                                        sharedPreferences.edit { putString(key, choice.name) }
+                                        expanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             val hasHearingAidCapability =
@@ -584,7 +620,11 @@ fun AirPodsSettingsScreen(
                 AboutCard(
                     modelName = state.modelName,
                     actualModel = state.actualModel,
-                    deviceColor = state.deviceColor,
+                    deviceColor = when (state.deviceColor) {
+                        "Blue" -> stringResource(R.string.max_color_blue)
+                        "Midnight" -> stringResource(R.string.max_color_midnight)
+                        else -> state.deviceColor
+                    },
                     serialNumbers = state.serialNumbers,
                     version = if (hasCase) state.version3 else state.version1,
                     navigateToVersion = if (hasCase) {

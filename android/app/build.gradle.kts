@@ -1,6 +1,6 @@
 import java.util.Properties
 
-val appVersionName = "1.0.0-rc6"
+val appVersionName = "1.0.0-rc6-maxfix.1"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -47,9 +47,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "me.kavishdevar.librepods"
+        applicationId = "me.kavishdevar.librepods.maxfix"
+        buildConfigField("boolean", "DEFAULT_BLUE_MAX2",
+            providers.gradleProperty("blueMax2").map { it.toBoolean() }.getOrElse(false).toString())
         targetSdk = 37
-        versionCode = 67
+        versionCode = 68
         versionName = appVersionName
     }
     buildTypes {
